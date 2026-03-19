@@ -27,10 +27,19 @@ export interface TicketCreatePayload {
   external_id?: string;
   due_at?: string;
   custom_status_id?: number;
-  custom_fields?: { id: number; value: string }[];
+  custom_fields?: { id: number; value: string | boolean | string[] }[];
   collaborator_ids?: number[];
   macro_id?: number;
   via_followup_source_id?: number;
+}
+
+export interface RemoteTicketField {
+  id: number;
+  title: string;
+  type: string;
+  required?: boolean;
+  options?: { value: string; name: string }[];
+  relationship_target_type?: string;
 }
 
 export interface HistoryRecord {
@@ -76,6 +85,12 @@ declare global {
       history: {
         list: (options?: { limit?: number }) => Promise<HistoryRecord[]>;
         get: (id: string) => Promise<HistoryRecord | null>;
+      };
+      ticketFields: {
+        fetch: (accountId: string) => Promise<RemoteTicketField[]>;
+      };
+      lookupOptions: {
+        fetch: (accountId: string, targetType: string, query?: string) => Promise<{ value: string; name: string }[]>;
       };
       getAppPath: () => Promise<string>;
     };

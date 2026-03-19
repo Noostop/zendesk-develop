@@ -3,7 +3,6 @@ import Store from "electron-store";
 import { createClient, type Client } from "node-zendesk";
 import path from "path";
 import fs from "fs";
-
 const store = new Store<{ accounts: ZendeskAccount[] }>({ name: "zendesk-debugger" });
 
 interface ZendeskAccount {
@@ -62,18 +61,38 @@ interface HistoryRecord {
 
 const clients = new Map<string, Client>();
 
+/** 从 URL 或完整域名中提取纯 subdomain，如 xxx（对应 xxx.zendesk.com） */
+function normalizeSubdomain(input: string): string {
+  let s = input.trim().toLowerCase();
+  s = s.replace(/^https?:\/\//, "");
+  s = s.replace(/\.zendesk\.com.*$/, "");
+  return s;
+}
+
 function getClient(account: ZendeskAccount): Client {
   let client = clients.get(account.id);
   if (!client) {
+    const subdomain = normalizeSubdomain(account.subdomain);
     client = createClient({
       username: account.username,
       token: account.token,
-      subdomain: account.subdomain,
+      subdomain,
       oauth: account.oauth ?? false,
     });
     clients.set(account.id, client);
   }
   return client;
+}
+
+/** 从 API 返回值中提取工单 ID。支持：result.id、result.body.id、result.ticket.id */
+function getTicketId(result: unknown): number | undefined {
+  if (result == null) return undefined;
+  const r = result as Record<string, unknown>;
+  if (typeof r.id === "number") return r.id;
+  const body = r.body as Record<string, unknown> | undefined;
+  if (typeof body?.id === "number") return body.id as number;
+  const ticket = r.ticket as Record<string, unknown> | undefined;
+  return typeof ticket?.id === "number" ? (ticket.id as number) : undefined;
 }
 
 function getDataPath(): string {
@@ -115,6 +134,7 @@ export function registerIpcHandlers() {
     const accounts = (store.get("accounts") ?? []) as ZendeskAccount[];
     const newAccount: ZendeskAccount = {
       ...account,
+      subdomain: normalizeSubdomain(account.subdomain),
       id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
       createdAt: Date.now(),
     };
@@ -128,7 +148,9 @@ export function registerIpcHandlers() {
     const accounts = (store.get("accounts") ?? []) as ZendeskAccount[];
     const idx = accounts.findIndex((a) => a.id === id);
     if (idx === -1) throw new Error("Account not found");
-    accounts[idx] = { ...accounts[idx], ...updates };
+    const merged = { ...accounts[idx], ...updates };
+    if (updates.subdomain) merged.subdomain = normalizeSubdomain(updates.subdomain);
+    accounts[idx] = merged;
     store.set("accounts", accounts);
     clients.delete(id);
     return accounts[idx];
@@ -190,7 +212,7 @@ export function registerIpcHandlers() {
         response: {
           success: true,
           statusCode: 201,
-          ticketId: (result as { ticket: { id: number } }).ticket?.id,
+          ticketId: getTicketId(result),
           body: result as object,
         },
         duration,
@@ -202,7 +224,7 @@ export function registerIpcHandlers() {
 
       return {
         success: true,
-        ticketId: (result as { ticket: { id: number } }).ticket?.id,
+        ticketId: getTicketId(result),
         body: result,
         duration,
         record,
@@ -246,6 +268,105 @@ export function registerIpcHandlers() {
     const history = loadHistory();
     return history.find((r) => r.id === id) ?? null;
   });
+
+  // Ticket Fields (remote)
+  ipcMain.handle(
+    "ticket-fields:fetch",
+    async (_, accountId: string): Promise<{ id: number; title: string; type: string; options?: { value: string; name: string }[]; relationship_target_type?: string }[]> => {
+      const accounts = (store.get("accounts") ?? []) as ZendeskAccount[];
+      const account = accounts.find((a) => a.id === accountId);
+      if (!account) throw new Error("Account not found");
+
+      const client = getClient(account);
+      const ticketfields = (client as { ticketfields?: { list: () => Promise<unknown[]> } }).ticketfields;
+      if (!ticketfields?.list) throw new Error("ticketfields not available");
+
+      const listResult = await ticketfields.list();
+      const raw = Array.isArray(listResult) ? listResult : [];
+      type ZendeskField = {
+        id: number;
+        title?: string;
+        type: string;
+        removable?: boolean;
+        required?: boolean;
+        custom_field_options?: Array<{ value: string; name?: string; raw_name?: string }>;
+        relationship_target_type?: string;
+      };
+      const fields = raw as ZendeskField[];
+
+      return fields
+        .filter((f) => f.removable === true)
+        .map((f) => ({
+          id: f.id,
+          title: f.title || `字段 ${f.id}`,
+          type: f.type,
+          required: f.required ?? false,
+          options: f.custom_field_options?.map((o) => ({
+            value: o.value,
+            name: o.name ?? o.raw_name ?? o.value,
+          })),
+          relationship_target_type: f.relationship_target_type,
+        }));
+    }
+  );
+
+  // Lookup options (dynamic fetch for lookup/multiselect)
+  ipcMain.handle(
+    "lookup-options:fetch",
+    async (
+      _,
+      accountId: string,
+      targetType: string,
+      query?: string
+    ): Promise<{ value: string; name: string }[]> => {
+      const accounts = (store.get("accounts") ?? []) as ZendeskAccount[];
+      const account = accounts.find((a) => a.id === accountId);
+      if (!account) throw new Error("Account not found");
+
+      const client = getClient(account) as Record<string, unknown>;
+      const limit = 100;
+
+      if (targetType === "zen:user") {
+        const users = client.users as { list: () => Promise<unknown[]>; search: (p: { query?: string }) => Promise<unknown[]> } | undefined;
+        if (!users) return [];
+        const list = query?.trim()
+          ? await users.search({ query: query.trim() })
+          : await users.list();
+        const arr = Array.isArray(list) ? list : [];
+        return arr.slice(0, limit).map((u: unknown) => {
+          const x = u as { id?: number; name?: string; email?: string };
+          return {
+            value: String(x.id ?? ""),
+            name: [x.name, x.email].filter(Boolean).join(" - ") || String(x.id),
+          };
+        });
+      }
+      if (targetType === "zen:organization") {
+        const orgs = client.organizations as { list: () => Promise<unknown[]>; autocomplete: (p: { name?: string }) => Promise<unknown[]> } | undefined;
+        if (!orgs) return [];
+        const list = query?.trim()
+          ? await orgs.autocomplete({ name: query.trim() })
+          : await orgs.list();
+        const arr = Array.isArray(list) ? list : [];
+        return arr.slice(0, limit).map((o: unknown) => {
+          const x = o as { id?: number; name?: string };
+          return { value: String(x.id ?? ""), name: x.name || String(x.id) };
+        });
+      }
+      if (targetType === "zen:ticket") {
+        const search = client.search as { query: (q: string) => Promise<unknown> } | undefined;
+        if (!search) return [];
+        const q = query?.trim() ? `type:ticket ${query}` : "type:ticket";
+        const results = (await search.query(q)) as Array<{ id?: number; subject?: string; result_type?: string }>;
+        const arr = Array.isArray(results) ? results : [];
+        return arr
+          .filter((r) => r?.result_type === "ticket")
+          .slice(0, limit)
+          .map((t) => ({ value: String(t.id ?? ""), name: t.subject || `#${t.id}` }));
+      }
+      return [];
+    }
+  );
 
   // App
   ipcMain.handle("app:getPath", () => getDataPath());

@@ -16,6 +16,13 @@ contextBridge.exposeInMainWorld("electron", {
     list: (options?: { limit?: number }) => ipcRenderer.invoke("history:list", options),
     get: (id: string) => ipcRenderer.invoke("history:get", id),
   },
+  ticketFields: {
+    fetch: (accountId: string) => ipcRenderer.invoke("ticket-fields:fetch", accountId),
+  },
+  lookupOptions: {
+    fetch: (accountId: string, targetType: string, query?: string) =>
+      ipcRenderer.invoke("lookup-options:fetch", accountId, targetType, query),
+  },
   getAppPath: () => ipcRenderer.invoke("app:getPath"),
 });
 

@@ -1,13 +1,45 @@
+import type { RemoteTicketField } from "@/types";
+
 export interface TicketFieldDef {
   key: string;
   label: string;
-  inputType: "text" | "textarea" | "number" | "select" | "tags" | "json";
+  inputType: "text" | "textarea" | "number" | "select" | "multiselect" | "tags" | "json" | "date" | "checkbox";
   required?: boolean;
   options?: { value: string; label: string }[];
   placeholder?: string;
   helpText?: string;
   nestedKey?: string;
+  /** Zendesk 原始类型，用于 form-to-payload 正确序列化 */
+  zendeskType?: string;
+  /** 需动态获取选项（lookup 类型），如 zen:user、zen:organization、zen:ticket */
+  relationshipTargetType?: string;
 }
+
+/** 将 Zendesk 远程自定义字段转为 TicketFieldDef */
+export function remoteFieldToDef(f: RemoteTicketField): TicketFieldDef {
+  const key = `custom_field_${f.id}`;
+  const options = f.options?.map((o) => ({ value: o.value, label: o.name }));
+  let inputType: TicketFieldDef["inputType"] = "text";
+  if (f.type === "dropdown" || f.type === "lookup" || f.type === "tagger") inputType = "select";
+  else if (f.type === "multiselect") inputType = "multiselect";
+  else if (f.type === "textarea") inputType = "textarea";
+  else if (f.type === "decimal" || f.type === "integer") inputType = "number";
+  else if (f.type === "date") inputType = "date";
+  else if (f.type === "checkbox") inputType = "checkbox";
+  else if (f.type === "regexp") inputType = "text";
+  return {
+    key,
+    label: f.title,
+    inputType,
+    required: f.required,
+    options,
+    placeholder: options?.length ? "请选择" : f.type === "date" ? "YYYY-MM-DD" : undefined,
+    zendeskType: f.type,
+    relationshipTargetType: f.relationship_target_type,
+  };
+}
+
+export const CUSTOM_FIELD_PREFIX = "custom_field_";
 
 export const TICKET_FIELD_DEFS: TicketFieldDef[] = [
   {
@@ -172,6 +204,16 @@ export const TICKET_FIELD_DEFS: TicketFieldDef[] = [
   },
 ];
 
-export function getFieldDef(key: string): TicketFieldDef | undefined {
-  return TICKET_FIELD_DEFS.find((f) => f.key === key);
+export function getFieldDef(
+  key: string,
+  remoteFields?: RemoteTicketField[]
+): TicketFieldDef | undefined {
+  const builtIn = TICKET_FIELD_DEFS.find((f) => f.key === key);
+  if (builtIn) return builtIn;
+  if (key.startsWith(CUSTOM_FIELD_PREFIX) && remoteFields?.length) {
+    const id = parseInt(key.slice(CUSTOM_FIELD_PREFIX.length), 10);
+    const rf = remoteFields.find((f) => f.id === id);
+    return rf ? remoteFieldToDef(rf) : undefined;
+  }
+  return undefined;
 }

@@ -1,13 +1,14 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Copy, Check } from "lucide-react";
-import { useState, useCallback } from "react";
+import { JsonViewer } from "@/components/ui/json-viewer";
+import { useCallback } from "react";
 import { formValuesToPayload } from "@/lib/form-to-payload";
 import type { FormValues } from "@/lib/form-to-payload";
+import type { RemoteTicketField } from "@/types";
 
 interface DebugPanelProps {
   formValues: FormValues;
+  remoteFields?: RemoteTicketField[];
   response: {
     success?: boolean;
     statusCode?: number;
@@ -21,63 +22,48 @@ interface DebugPanelProps {
 
 export function DebugPanel({
   formValues,
+  remoteFields,
   response,
   onCopyPayload,
 }: DebugPanelProps) {
-  const [copied, setCopied] = useState(false);
-  const { ticket } = formValuesToPayload(formValues);
-  const payloadStr = JSON.stringify({ ticket }, null, 2);
+  const { ticket } = formValuesToPayload(formValues, remoteFields);
+  const requestData = { ticket };
 
-  const handleCopy = useCallback(async () => {
-    await navigator.clipboard.writeText(payloadStr);
-    setCopied(true);
+  const handleCopyRequest = useCallback(async () => {
     onCopyPayload?.();
-    setTimeout(() => setCopied(false), 2000);
-  }, [payloadStr, onCopyPayload]);
+  }, [onCopyPayload]);
 
   return (
-    <Card className="h-full flex flex-col">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm">调试面板</CardTitle>
+    <Card className="h-full flex flex-col shadow-sm">
+      <CardHeader className="pb-2 pt-4">
+        <CardTitle className="text-sm font-medium">调试面板</CardTitle>
       </CardHeader>
       <CardContent className="flex-1 overflow-hidden flex flex-col">
         <Tabs defaultValue="request" className="flex-1 flex flex-col min-h-0">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="request">Request Payload</TabsTrigger>
-            <TabsTrigger value="response">Response</TabsTrigger>
+            <TabsTrigger value="request">请求</TabsTrigger>
+            <TabsTrigger value="response">响应</TabsTrigger>
           </TabsList>
           <TabsContent value="request" className="flex-1 mt-2 min-h-0 overflow-hidden">
-            <div className="relative h-full">
-              <pre className="h-full overflow-auto rounded-md bg-muted p-3 text-xs font-mono whitespace-pre-wrap break-words">
-                {payloadStr || "{}"}
-              </pre>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="absolute top-2 right-2 h-8 w-8"
-                onClick={handleCopy}
-              >
-                {copied ? (
-                  <Check className="h-4 w-4 text-green-600" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
+            <JsonViewer
+              data={requestData}
+              className="h-full min-h-0"
+              onCopy={handleCopyRequest}
+            />
           </TabsContent>
-          <TabsContent value="response" className="flex-1 mt-2 min-h-0 overflow-hidden">
+          <TabsContent value="response" className="flex-1 mt-2 min-h-0 overflow-hidden flex flex-col">
             {response === null ? (
               <div className="flex h-32 items-center justify-center rounded-md bg-muted text-muted-foreground text-sm">
                 发送请求后显示响应
               </div>
             ) : (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex-1 min-h-0 flex flex-col gap-2">
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
                   <span
                     className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${
                       response.success
-                        ? "bg-green-500/20 text-green-700 dark:text-green-400"
-                        : "bg-red-500/20 text-red-700 dark:text-red-400"
+                        ? "bg-(--color-success-muted) text-(--color-success)"
+                        : "bg-(--color-error-muted) text-(--color-error)"
                     }`}
                   >
                     {response.statusCode ?? "—"} {response.success ? "成功" : "失败"}
@@ -94,11 +80,12 @@ export function DebugPanel({
                   )}
                 </div>
                 {response.error && (
-                  <p className="text-sm text-destructive">{response.error}</p>
+                  <p className="text-sm text-destructive shrink-0">{response.error}</p>
                 )}
-                <pre className="overflow-auto rounded-md bg-muted p-3 text-xs font-mono whitespace-pre-wrap break-words max-h-48">
-                  {JSON.stringify(response.body ?? {}, null, 2)}
-                </pre>
+                <JsonViewer
+                  data={(response.body ?? {}) as object}
+                  className="flex-1 min-h-0"
+                />
               </div>
             )}
           </TabsContent>
