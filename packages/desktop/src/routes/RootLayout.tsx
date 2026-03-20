@@ -32,9 +32,7 @@ export function RootLayout() {
   const handleRefresh = () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
-    requestAnimationFrame(() => {
-      window.location.reload();
-    });
+    window.location.reload();
   };
 
   return (
@@ -103,9 +101,11 @@ export function RootLayout() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className={cn(
+              "h-8 w-8 shrink-0",
+              isRefreshing && "pointer-events-none",
+            )}
             onClick={handleRefresh}
-            disabled={isRefreshing}
             title="刷新"
             aria-label="刷新"
           >
