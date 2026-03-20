@@ -1,5 +1,5 @@
 {
-  "name": "zendesk-develop",
+  "name": "zendesk",
   "version": "0.1.0",
   "description": "Zendesk API 工单创建调试工具，用于本地调试工单创建接口、验证字段配置与 Payload 结构",
   "author": "延顺",
