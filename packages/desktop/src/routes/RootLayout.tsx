@@ -14,7 +14,7 @@ import { TicketPlus, Users, History } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { path: "/", label: "工单调试", icon: TicketPlus },
+  { path: "/", label: "调试", icon: TicketPlus },
   { path: "/history", label: "历史记录", icon: History },
 ];
 
@@ -27,7 +27,7 @@ export function RootLayout() {
   return (
     <div className="flex h-screen flex-col">
       <header className="flex h-12 items-center gap-4 border-b px-4">
-        <h1 className="text-lg font-semibold">Zendesk 工单调试工具</h1>
+        <h1 className="text-lg font-semibold">Zendesk 调试工具</h1>
         <Separator orientation="vertical" className="h-6" />
         <nav className="flex gap-1">
           {navItems.map((item) => (

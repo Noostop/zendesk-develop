@@ -5,7 +5,7 @@
   "main": "dist-electron/main.js",
   "build": {
     "appId": "com.zendesk.debugger",
-    "productName": "Zendesk 工单调试工具",
+    "productName": "Zendesk 调试工具",
     "icon": "build/icon.png",
     "directories": {
       "output": "release"

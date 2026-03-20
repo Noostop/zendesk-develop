@@ -1,34 +1,41 @@
 @import "tailwindcss";
 
-/* 浅色系，低饱和度配色 */
+/*
+  使用 HSL 固定浅色主题，避免 oklch + 半透明在 Electron 打包后与开发环境
+  因合成路径 / 色彩管线差异导致色相、饱和度不一致。
+*/
+html {
+  color-scheme: light;
+}
+
+/* 浅色系，低饱和度配色（与原先 oklch 方案视觉接近） */
 @theme inline {
-  --color-background: oklch(0.985 0.002 90);
-  --color-foreground: oklch(0.22 0.012 250);
-  --color-muted: oklch(0.96 0.003 90);
-  --color-muted-foreground: oklch(0.48 0.012 250);
-  --color-border: oklch(0.91 0.004 90);
-  --color-input: oklch(0.91 0.004 90);
-  --color-ring: oklch(0.527 0.154 150.069);
-  --color-primary: oklch(0.527 0.154 150.069);
-  --color-primary-foreground: oklch(0.98 0.005 90);
-  --color-destructive: oklch(0.55 0.1 25);
-  --color-destructive-foreground: oklch(0.98 0.005 90);
-  --color-card: oklch(0.99 0.003 90);
-  --color-card-foreground: oklch(0.25 0.01 250);
-  --color-popover: oklch(0.99 0.003 90);
-  --color-popover-foreground: oklch(0.25 0.01 250);
-  --color-accent: oklch(0.93 0.006 90);
-  --color-accent-foreground: oklch(0.25 0.01 250);
-  --color-success: oklch(0.5 0.08 145);
-  --color-success-muted: oklch(0.92 0.04 145);
-  --color-error: oklch(0.55 0.1 25);
-  --color-error-muted: oklch(0.95 0.04 25);
+  --color-background: hsl(60 9% 98%);
+  --color-foreground: hsl(222 47% 11%);
+  --color-muted: hsl(60 5% 96%);
+  --color-muted-foreground: hsl(215 16% 47%);
+  --color-border: hsl(214 32% 91%);
+  --color-input: hsl(214 32% 91%);
+  --color-ring: hsl(158 64% 52%);
+  --color-primary: hsl(158 64% 39%);
+  --color-primary-foreground: hsl(0 0% 98%);
+  --color-destructive: hsl(0 72% 51%);
+  --color-destructive-foreground: hsl(0 0% 98%);
+  --color-card: hsl(0 0% 99%);
+  --color-card-foreground: hsl(222 47% 11%);
+  --color-popover: hsl(0 0% 99%);
+  --color-popover-foreground: hsl(222 47% 11%);
+  --color-accent: hsl(60 5% 93%);
+  --color-accent-foreground: hsl(222 47% 11%);
+  --color-success: hsl(142 71% 45%);
+  --color-success-muted: hsl(142 40% 92%);
+  --color-error: hsl(0 72% 51%);
+  --color-error-muted: hsl(0 45% 96%);
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
 }
 
-/* 固定浅色主题 */
 * {
   border-color: var(--color-border);
 }

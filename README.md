@@ -1,4 +1,4 @@
-# Zendesk 工单调试工具
+# Zendesk 调试工具
 
 基于 node-zendesk 的 Zendesk API 工单创建调试工具，支持自定义字段选择、动态表单、Payload 预览与本地记录。
 
@@ -55,6 +55,8 @@ pnpm build:win
 
 # 输出均在 packages/desktop/release/
 ```
+
+**是否需要清理 `release/`？** 一般**不必**。`electron-builder` 会覆盖同名产物（如新版安装包）。若只想保留当前一次构建、或旧文件名里还带旧「产品名」时，可手动删除 `packages/desktop/release/` 后再打包。
 
 ## 功能
 

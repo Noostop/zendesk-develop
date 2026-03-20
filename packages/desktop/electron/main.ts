@@ -18,13 +18,15 @@ function createWindow() {
     height: 1000,
     minWidth: 1200,
     minHeight: 800,
+    /* 与 index.css --color-background 一致，避免未绘制区域/合成时色偏 */
+    backgroundColor: "#f9fafb",
     ...(icon ? { icon } : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
     },
-    title: "Zendesk 工单调试工具",
+    title: "Zendesk 调试工具",
   });
 
   if (process.env.VITE_DEV_SERVER_URL) {

@@ -72,7 +72,7 @@ export function History() {
         <Card className="flex-1 overflow-hidden flex flex-col min-w-0 shadow-sm">
           {selected ? (
             <>
-              <CardHeader className="sticky top-0 z-10 flex flex-row items-center justify-between gap-4 border-b bg-card/95 backdrop-blur supports-backdrop-filter:bg-card/80 pb-3 pt-4 shrink-0">
+              <CardHeader className="sticky top-0 z-10 flex flex-row items-center justify-between gap-4 border-b bg-card pb-3 pt-4 shrink-0">
                 <CardTitle className="text-sm">
                   {selected.response.success ? (
                     <span className="text-green-600">

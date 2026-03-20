@@ -228,7 +228,7 @@ export function TicketDebugger() {
         </div>
         <div className="flex-1 min-w-0 flex gap-4">
           <Card className="flex-1 overflow-hidden flex flex-col min-w-0 shadow-sm">
-            <CardHeader className="sticky top-0 z-10 flex flex-row items-center justify-between gap-4 border-b bg-card/95 backdrop-blur supports-backdrop-filter:bg-card/80 pb-3 pt-4 shrink-0">
+            <CardHeader className="sticky top-0 z-10 flex flex-row items-center justify-between gap-4 border-b bg-card pb-3 pt-4 shrink-0">
               <CardTitle className="text-sm">预览表单</CardTitle>
               <div className="flex items-center gap-2">
                 {hasUnsavedChanges && (

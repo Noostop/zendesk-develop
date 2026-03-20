@@ -262,7 +262,7 @@ export function Accounts() {
         <Card className="flex-1 overflow-hidden flex flex-col min-w-0 shadow-sm">
           {showForm || editingId ? (
             <>
-              <CardHeader className="sticky top-0 z-10 flex flex-row items-center justify-between gap-4 border-b bg-card/95 backdrop-blur supports-backdrop-filter:bg-card/80 pb-3 pt-4 shrink-0">
+              <CardHeader className="sticky top-0 z-10 flex flex-row items-center justify-between gap-4 border-b bg-card pb-3 pt-4 shrink-0">
                 <CardTitle className="text-sm">
                   {editingId ? "编辑账号" : "添加 Zendesk 账号"}
                 </CardTitle>
@@ -389,7 +389,7 @@ export function Accounts() {
                       暂无 Zendesk 账号
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      添加账号后即可进行工单调试
+                      添加账号后即可开始调试
                     </p>
                   </div>
                   <Button
