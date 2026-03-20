@@ -2,8 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { deleteFormConfig, updateFormConfig, type FormConfig } from "@/lib/form-configs";
-import { Plus, Trash2 } from "lucide-react";
+import { updateFormConfig, type FormConfig } from "@/lib/form-configs";
+import { FileText, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 interface FormConfigListProps {
@@ -25,13 +25,6 @@ export function FormConfigList({ configs, onRefresh, onApply, onAddNew, isSelect
       inputRef.current?.select();
     }
   }, [renamingId]);
-  const handleDelete = (config: FormConfig) => {
-    if (!confirm(`确定删除「${config.name}」？`)) return;
-    deleteFormConfig(config.id);
-    onRefresh();
-    toast.success("已删除");
-  };
-
   const handleRenameStart = (config: FormConfig, e: React.MouseEvent) => {
     e.stopPropagation();
     setRenamingId(config.id);
@@ -50,11 +43,18 @@ export function FormConfigList({ configs, onRefresh, onApply, onAddNew, isSelect
 
   if (configs.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 py-12 text-center text-sm text-muted-foreground">
-        <p>暂无已保存的表单</p>
-        <p className="text-xs">在「字段选择」中配置后保存，或点击下方按钮新建</p>
+      <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-lg border border-dashed border-border bg-muted/20 px-6 py-12 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/60">
+          <FileText className="h-6 w-6 text-muted-foreground/70" />
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-foreground/90">暂无已保存的表单</p>
+          <p className="text-xs text-muted-foreground max-w-[200px]">
+            切换到「字段选择」配置字段后保存，或直接新建空白表单
+          </p>
+        </div>
         {onAddNew && (
-          <Button variant="outline" size="sm" onClick={onAddNew} className="gap-1.5">
+          <Button variant="default" size="sm" onClick={onAddNew} className="gap-1.5 shadow-sm">
             <Plus className="h-4 w-4" />
             新增表单
           </Button>
@@ -114,21 +114,6 @@ export function FormConfigList({ configs, onRefresh, onApply, onAddNew, isSelect
           <span className="text-xs text-muted-foreground shrink-0">
             {config.selectedKeys.length} 字段
           </span>
-          <div className="flex shrink-0 gap-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-destructive"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleDelete(config);
-              }}
-              title="删除"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          </div>
         </div>
       ))}
       </div>

@@ -1,6 +1,24 @@
 import { useCallback, useState, useEffect, useRef } from "react";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Input } from "@/components/ui/input";
-import { Loader2, ChevronDown, X } from "lucide-react";
+import { Loader2, ChevronDown, X, GripVertical, FileEdit } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -73,7 +91,9 @@ function MultiSelectDropdown({
           onClick={() => setOpen(!open)}
           className="flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 text-left"
         >
-          <span className={value.length ? "" : "text-muted-foreground"}>{displayText}</span>
+          <span className={value.length ? "" : "text-muted-foreground"}>
+            {displayText}
+          </span>
           <ChevronDown className="h-4 w-4 opacity-50" />
         </button>
         {open && options.length > 0 && (
@@ -183,30 +203,147 @@ function DynamicLookupSelect({
 
 const REQUIRED_BASIC_KEYS = ["subject", "comment.body"];
 
+function SortableFieldWrapper({
+  id,
+  canRemove,
+  onRemove,
+  children,
+}: {
+  id: string;
+  canRemove: boolean;
+  onRemove?: () => void;
+  children: React.ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={cn(
+        "group/field flex items-start gap-2 rounded-lg px-2 py-3 transition-colors",
+        canRemove && "hover:bg-muted/50",
+        isDragging && "opacity-50 z-50",
+      )}
+    >
+      <div className="w-8 shrink-0 flex flex-col items-center justify-center gap-0.5">
+        <button
+          type="button"
+          className="touch-none cursor-grab w-6 h-6 flex items-center justify-center active:cursor-grabbing p-1 rounded text-muted-foreground/50 hover:text-muted-foreground hover:bg-muted transition-colors"
+          {...attributes}
+          {...listeners}
+          title="拖动排序"
+        >
+          <GripVertical className="h-3.5 w-3.5" />
+        </button>
+        {canRemove ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="w-6 h-6 opacity-0 cursor-pointer group-hover/field:opacity-100 text-muted-foreground/50 hover:text-accent hover:bg-destructive/80 transition-opacity"
+            onClick={onRemove}
+            title="删除此字段"
+          >
+            <X className="h-3 w-3" />
+          </Button>
+        ) : null}
+      </div>
+      <div className="flex-1 min-w-0">{children}</div>
+    </div>
+  );
+}
+
 interface PreviewFormProps {
   selectedKeys: string[];
   values: FormValues;
   onChange: (values: FormValues) => void;
   onRemoveField?: (key: string) => void;
+  onReorder?: (keys: string[]) => void;
+  onDragStateChange?: (isDragging: boolean) => void;
   remoteFields?: RemoteTicketField[];
   selectedAccountId?: string;
 }
 
-export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, remoteFields, selectedAccountId }: PreviewFormProps) {
-  const [dynamicOptions, setDynamicOptions] = useState<Record<string, { value: string; name: string }[]>>({});
-  const [loadingOptions, setLoadingOptions] = useState<Record<string, boolean>>({});
+export function PreviewForm({
+  selectedKeys,
+  values,
+  onChange,
+  onRemoveField,
+  onReorder,
+  onDragStateChange,
+  remoteFields,
+  selectedAccountId,
+}: PreviewFormProps) {
+  const [dynamicOptions, setDynamicOptions] = useState<
+    Record<string, { value: string; name: string }[]>
+  >({});
+  const [loadingOptions, setLoadingOptions] = useState<Record<string, boolean>>(
+    {},
+  );
 
   const update = useCallback(
     (key: string, value: string | number | string[] | boolean) => {
       onChange({ ...values, [key]: value });
     },
-    [values, onChange]
+    [values, onChange],
   );
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  const handleDragStart = useCallback(
+    (_event: DragStartEvent) => {
+      onDragStateChange?.(true);
+    },
+    [onDragStateChange],
+  );
+
+  const handleDragEnd = useCallback(
+    (event: DragEndEvent) => {
+      onDragStateChange?.(false);
+      const { active, over } = event;
+      if (!over || active.id === over.id || !onReorder) return;
+      const oldIndex = selectedKeys.indexOf(active.id as string);
+      const newIndex = selectedKeys.indexOf(over.id as string);
+      if (oldIndex === -1 || newIndex === -1) return;
+      onReorder(arrayMove(selectedKeys, oldIndex, newIndex));
+    },
+    [selectedKeys, onReorder, onDragStateChange],
+  );
+
+  const handleDragCancel = useCallback(() => {
+    onDragStateChange?.(false);
+  }, [onDragStateChange]);
 
   if (selectedKeys.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-lg border border-dashed text-muted-foreground">
-        请在左侧选择要包含的字段
+      <div className="flex flex-1 min-h-48 flex-col items-center justify-center gap-5 mt-6 rounded-lg border border-dashed border-border bg-muted/20 px-6 py-12 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/60">
+          <FileEdit className="h-6 w-6 text-muted-foreground/70" />
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-foreground/90">暂无表单字段</p>
+          <p className="text-xs text-muted-foreground max-w-[220px]">
+            请在左侧「表单配置」的「字段选择」中勾选要包含的字段
+          </p>
+        </div>
       </div>
     );
   }
@@ -214,33 +351,18 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
   const wrapField = (key: string, content: React.ReactNode) => {
     const canRemove = !REQUIRED_BASIC_KEYS.includes(key) && onRemoveField;
     return (
-      <div
+      <SortableFieldWrapper
         key={key}
-        className={cn(
-          "group/field flex items-start gap-2 rounded-lg px-2 py-3 transition-colors",
-          canRemove && "hover:bg-muted/50"
-        )}
+        id={key}
+        canRemove={!!canRemove}
+        onRemove={canRemove ? () => onRemoveField(key) : undefined}
       >
-        <div className="w-8 shrink-0 flex items-center justify-center">
-          {canRemove ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 opacity-0 group-hover/field:opacity-100 text-muted-foreground/50 hover:text-muted-foreground hover:bg-muted/80 transition-opacity"
-              onClick={() => onRemoveField(key)}
-              title="删除此字段"
-            >
-              <X className="h-3 w-3" />
-            </Button>
-          ) : null}
-        </div>
-        <div className="flex-1 min-w-0">{content}</div>
-      </div>
+        {content}
+      </SortableFieldWrapper>
     );
   };
 
-  return (
+  const formContent = (
     <div className="space-y-2 py-2">
       {selectedKeys.map((key) => {
         const def = getFieldDef(key, remoteFields);
@@ -254,7 +376,9 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
             <div className="space-y-2">
               <Label htmlFor={key}>
                 {def.label}
-                {def.required && <span className="text-destructive ml-1">*</span>}
+                {def.required && (
+                  <span className="text-destructive ml-1">*</span>
+                )}
               </Label>
               <Textarea
                 id={key}
@@ -264,13 +388,17 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
                 rows={4}
                 className="resize-none"
               />
-            </div>
+            </div>,
           );
         }
 
         if (def.inputType === "select") {
-          const isDynamic = def.relationshipTargetType && (!def.options || def.options.length === 0);
-          const options = isDynamic ? (dynamicOptions[key] ?? []) : (def.options ?? []);
+          const isDynamic =
+            def.relationshipTargetType &&
+            (!def.options || def.options.length === 0);
+          const options = isDynamic
+            ? (dynamicOptions[key] ?? [])
+            : (def.options ?? []);
 
           if (isDynamic) {
             return wrapField(
@@ -294,14 +422,14 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
                     const opts = await window.electron.lookupOptions.fetch(
                       selectedAccountId,
                       def.relationshipTargetType!,
-                      query
+                      query,
                     );
                     setDynamicOptions((p) => ({ ...p, [key]: opts }));
                   } finally {
                     setLoadingOptions((p) => ({ ...p, [key]: false }));
                   }
                 }}
-              />
+              />,
             );
           }
 
@@ -310,7 +438,9 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
             <div className="space-y-2">
               <Label htmlFor={key}>
                 {def.label}
-                {def.required && <span className="text-destructive ml-1">*</span>}
+                {def.required && (
+                  <span className="text-destructive ml-1">*</span>
+                )}
               </Label>
               <Select
                 value={String(value)}
@@ -327,7 +457,7 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </div>,
           );
         }
 
@@ -338,7 +468,9 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
             <div className="space-y-2">
               <Label htmlFor={key}>
                 {def.label}
-                {def.required && <span className="text-destructive ml-1">*</span>}
+                {def.required && (
+                  <span className="text-destructive ml-1">*</span>
+                )}
               </Label>
               <Input
                 id={key}
@@ -347,11 +479,14 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
                 value={value === "" ? "" : Number(value)}
                 onChange={(e) => {
                   const v = e.target.value;
-                  update(key, v === "" ? "" : (isDecimal ? parseFloat(v) : parseInt(v, 10)));
+                  update(
+                    key,
+                    v === "" ? "" : isDecimal ? parseFloat(v) : parseInt(v, 10),
+                  );
                 }}
                 placeholder={def.placeholder}
               />
-            </div>
+            </div>,
           );
         }
 
@@ -361,7 +496,9 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
             <div className="space-y-2">
               <Label htmlFor={key}>
                 {def.label}
-                {def.required && <span className="text-destructive ml-1">*</span>}
+                {def.required && (
+                  <span className="text-destructive ml-1">*</span>
+                )}
               </Label>
               <Input
                 id={key}
@@ -369,7 +506,7 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
                 value={typeof value === "string" ? value : ""}
                 onChange={(e) => update(key, e.target.value)}
               />
-            </div>
+            </div>,
           );
         }
 
@@ -383,11 +520,16 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
                 checked={checked}
                 onCheckedChange={(c) => update(key, !!c)}
               />
-              <Label htmlFor={key} className="cursor-pointer text-sm font-normal">
+              <Label
+                htmlFor={key}
+                className="cursor-pointer text-sm font-normal"
+              >
                 {def.label}
-                {def.required && <span className="text-destructive ml-1">*</span>}
+                {def.required && (
+                  <span className="text-destructive ml-1">*</span>
+                )}
               </Label>
-            </div>
+            </div>,
           );
         }
 
@@ -400,33 +542,52 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
               label={def.label}
               required={def.required}
               options={def.options ?? []}
-              value={Array.isArray(value) ? value : (value ? String(value).split(/[,\n]/).map((s) => s.trim()).filter(Boolean) : [])}
+              value={
+                Array.isArray(value)
+                  ? value
+                  : value
+                    ? String(value)
+                        .split(/[,\n]/)
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                    : []
+              }
               onChange={(v) => update(key, v)}
               placeholder={def.placeholder ?? "请选择"}
-            />
+            />,
           );
         }
 
         if (def.inputType === "tags") {
-          const tags = Array.isArray(value) ? value : String(value).split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+          const tags = Array.isArray(value)
+            ? value
+            : String(value)
+                .split(/[,\n]/)
+                .map((s) => s.trim())
+                .filter(Boolean);
           return wrapField(
             key,
             <div className="space-y-2">
               <Label htmlFor={key}>
                 {def.label}
-                {def.required && <span className="text-destructive ml-1">*</span>}
+                {def.required && (
+                  <span className="text-destructive ml-1">*</span>
+                )}
               </Label>
               <Textarea
                 id={key}
                 value={tags.join(", ")}
                 onChange={(e) => {
-                  const v = e.target.value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+                  const v = e.target.value
+                    .split(/[,\n]/)
+                    .map((s) => s.trim())
+                    .filter(Boolean);
                   update(key, v);
                 }}
                 placeholder={def.placeholder}
                 rows={2}
               />
-            </div>
+            </div>,
           );
         }
 
@@ -436,17 +597,23 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
             <div className="space-y-2">
               <Label htmlFor={key}>
                 {def.label}
-                {def.required && <span className="text-destructive ml-1">*</span>}
+                {def.required && (
+                  <span className="text-destructive ml-1">*</span>
+                )}
               </Label>
               <Textarea
                 id={key}
-                value={typeof value === "string" ? value : JSON.stringify(value, null, 2)}
+                value={
+                  typeof value === "string"
+                    ? value
+                    : JSON.stringify(value, null, 2)
+                }
                 onChange={(e) => update(key, e.target.value)}
                 placeholder={def.placeholder}
                 rows={4}
                 className="font-mono text-xs"
               />
-            </div>
+            </div>,
           );
         }
 
@@ -464,9 +631,26 @@ export function PreviewForm({ selectedKeys, values, onChange, onRemoveField, rem
               onChange={(e) => update(key, e.target.value)}
               placeholder={def.placeholder}
             />
-          </div>
+          </div>,
         );
       })}
     </div>
+  );
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
+    >
+      <SortableContext
+        items={selectedKeys}
+        strategy={verticalListSortingStrategy}
+      >
+        {formContent}
+      </SortableContext>
+    </DndContext>
   );
 }

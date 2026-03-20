@@ -1,9 +1,13 @@
+import type { FormValues } from "./form-to-payload";
+
 const STORAGE_KEY = "zendesk-debugger-form-configs";
 
 export interface FormConfig {
   id: string;
   name: string;
   selectedKeys: string[];
+  /** 测试数据，与 selectedKeys 对应 */
+  formValues?: FormValues;
   createdAt: number;
   updatedAt: number;
 }
@@ -43,15 +47,23 @@ export function saveFormConfig(config: Omit<FormConfig, "createdAt" | "updatedAt
   return full;
 }
 
-export function createFormConfig(name: string, selectedKeys: string[]): FormConfig {
+export function createFormConfig(
+  name: string,
+  selectedKeys: string[],
+  formValues?: FormValues,
+): FormConfig {
   return saveFormConfig({
     id: generateId(),
     name,
     selectedKeys,
+    formValues,
   });
 }
 
-export function updateFormConfig(id: string, updates: { name?: string; selectedKeys?: string[] }): FormConfig | null {
+export function updateFormConfig(
+  id: string,
+  updates: { name?: string; selectedKeys?: string[]; formValues?: FormValues },
+): FormConfig | null {
   const list = listFormConfigs();
   const cfg = list.find((c) => c.id === id);
   if (!cfg) return null;

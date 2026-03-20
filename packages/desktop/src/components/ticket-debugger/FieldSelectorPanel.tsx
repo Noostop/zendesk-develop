@@ -29,40 +29,47 @@ export function FieldSelectorPanel({
   onAddNewForm,
   isConfigSelected,
 }: FieldSelectorPanelProps) {
-  const [activeTab, setActiveTab] = useState("fields");
+  const [activeTab, setActiveTab] = useState("list");
 
   return (
     <Card className="flex flex-col min-h-0 flex-1 overflow-hidden shadow-sm">
       <CardHeader className="shrink-0 pb-2 pt-4">
-        <CardTitle className="text-sm font-medium">字段配置</CardTitle>
+        <CardTitle className="text-sm font-medium">表单配置</CardTitle>
       </CardHeader>
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0">
         <TabsList className="mx-4 mb-2 grid grid-cols-2">
-          <TabsTrigger value="fields" className="gap-1.5 text-xs">
-            <Settings2 className="h-3.5 w-3.5" />
-            字段选择
-          </TabsTrigger>
           <TabsTrigger value="list" className="gap-1.5 text-xs">
             <List className="h-3.5 w-3.5" />
             列表
           </TabsTrigger>
+          <TabsTrigger value="fields" className="gap-1.5 text-xs">
+            <Settings2 className="h-3.5 w-3.5" />
+            字段选择
+          </TabsTrigger>
         </TabsList>
         <CardContent className="flex-1 min-h-0 overflow-hidden flex flex-col pt-0 px-4">
-          <TabsContent value="fields" className="flex-1 min-h-0 flex flex-col mt-0 data-[state=inactive]:hidden">
-            <FieldSelector
-              selectedKeys={selectedKeys}
-              onSelectionChange={onSelectionChange}
-              remoteFields={remoteFields}
-              embedded
-            />
-          </TabsContent>
           <TabsContent value="list" className="flex-1 min-h-0 overflow-hidden flex flex-col mt-0 data-[state=inactive]:hidden">
             <FormConfigList
               configs={configs}
               onRefresh={onRefreshConfigs}
               onApply={onApplyConfig}
-              onAddNew={onAddNewForm}
+              onAddNew={
+                onAddNewForm
+                  ? () => {
+                      onAddNewForm();
+                      setActiveTab("fields");
+                    }
+                  : undefined
+              }
               isSelected={isConfigSelected}
+            />
+          </TabsContent>
+          <TabsContent value="fields" className="flex-1 min-h-0 overflow-hidden flex flex-col mt-0 data-[state=inactive]:hidden">
+            <FieldSelector
+              selectedKeys={selectedKeys}
+              onSelectionChange={onSelectionChange}
+              remoteFields={remoteFields}
+              embedded
             />
           </TabsContent>
         </CardContent>

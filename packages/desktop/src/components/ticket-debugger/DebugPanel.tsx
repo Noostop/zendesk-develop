@@ -17,6 +17,8 @@ interface DebugPanelProps {
     error?: string;
     duration?: number;
   } | null;
+  /** JsonViewer 仅显示图标，悬停显示提示 */
+  iconOnly?: boolean;
   onCopyPayload?: () => void;
 }
 
@@ -24,6 +26,7 @@ export function DebugPanel({
   formValues,
   remoteFields,
   response,
+  iconOnly = true,
   onCopyPayload,
 }: DebugPanelProps) {
   const { ticket } = formValuesToPayload(formValues, remoteFields);
@@ -38,26 +41,27 @@ export function DebugPanel({
       <CardHeader className="pb-2 pt-4">
         <CardTitle className="text-sm font-medium">调试面板</CardTitle>
       </CardHeader>
-      <CardContent className="flex-1 overflow-hidden flex flex-col">
+      <CardContent className="flex-1 overflow-hidden flex flex-col pt-0">
         <Tabs defaultValue="request" className="flex-1 flex flex-col min-h-0">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-2 shrink-0">
             <TabsTrigger value="request">请求</TabsTrigger>
             <TabsTrigger value="response">响应</TabsTrigger>
           </TabsList>
-          <TabsContent value="request" className="flex-1 mt-2 min-h-0 overflow-hidden">
+          <TabsContent value="request" className="flex-1 mt-3 min-h-0 overflow-hidden">
             <JsonViewer
               data={requestData}
               className="h-full min-h-0"
+              iconOnly={iconOnly}
               onCopy={handleCopyRequest}
             />
           </TabsContent>
-          <TabsContent value="response" className="flex-1 mt-2 min-h-0 overflow-hidden flex flex-col">
+          <TabsContent value="response" className="flex-1 mt-3 min-h-0 overflow-hidden flex flex-col">
             {response === null ? (
-              <div className="flex h-32 items-center justify-center rounded-md bg-muted text-muted-foreground text-sm">
+              <div className="flex flex-1 min-h-32 items-center justify-center rounded-lg border border-dashed border-border bg-muted/30 text-muted-foreground text-sm">
                 发送请求后显示响应
               </div>
             ) : (
-              <div className="flex-1 min-h-0 flex flex-col gap-2">
+              <div className="flex-1 min-h-0 flex flex-col gap-3">
                 <div className="flex items-center gap-2 flex-wrap shrink-0">
                   <span
                     className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${
@@ -85,6 +89,7 @@ export function DebugPanel({
                 <JsonViewer
                   data={(response.body ?? {}) as object}
                   className="flex-1 min-h-0"
+                  iconOnly={iconOnly}
                 />
               </div>
             )}

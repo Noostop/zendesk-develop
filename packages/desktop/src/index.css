@@ -1,43 +1,121 @@
 @import "tailwindcss";
 
 /*
-  使用 HSL 固定浅色主题，避免 oklch + 半透明在 Electron 打包后与开发环境
-  因合成路径 / 色彩管线差异导致色相、饱和度不一致。
+  亮/暗色主题：@theme inline 引用 token 变量，使工具类使用 var() 在运行时响应 data-theme 切换。
+  若直接写死 hsl()，Tailwind 会在构建时内联为 hex，导致 [data-theme="dark"] 覆盖无效。
 */
 html {
   color-scheme: light;
 }
 
-/* 浅色系，低饱和度配色（与原先 oklch 方案视觉接近） */
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* 主题 token：由 @layer base 按 data-theme 切换 */
 @theme inline {
-  --color-background: hsl(60 9% 98%);
-  --color-foreground: hsl(222 47% 11%);
-  --color-muted: hsl(60 5% 96%);
-  --color-muted-foreground: hsl(215 16% 47%);
-  --color-border: hsl(214 32% 91%);
-  --color-input: hsl(214 32% 91%);
-  --color-ring: hsl(158 64% 52%);
-  --color-primary: hsl(158 64% 39%);
-  --color-primary-foreground: hsl(0 0% 98%);
-  --color-destructive: hsl(0 72% 51%);
-  --color-destructive-foreground: hsl(0 0% 98%);
-  --color-card: hsl(0 0% 99%);
-  --color-card-foreground: hsl(222 47% 11%);
-  --color-popover: hsl(0 0% 99%);
-  --color-popover-foreground: hsl(222 47% 11%);
-  --color-accent: hsl(60 5% 93%);
-  --color-accent-foreground: hsl(222 47% 11%);
-  --color-success: hsl(142 71% 45%);
-  --color-success-muted: hsl(142 40% 92%);
-  --color-error: hsl(0 72% 51%);
-  --color-error-muted: hsl(0 45% 96%);
+  --color-background: var(--t-bg);
+  --color-foreground: var(--t-fg);
+  --color-muted: var(--t-muted);
+  --color-muted-foreground: var(--t-muted-fg);
+  --color-border: var(--t-border);
+  --color-input: var(--t-input);
+  --color-ring: var(--t-ring);
+  --color-primary: var(--t-primary);
+  --color-primary-foreground: var(--t-primary-fg);
+  --color-destructive: var(--t-destructive);
+  --color-destructive-foreground: var(--t-destructive-fg);
+  --color-card: var(--t-card);
+  --color-card-foreground: var(--t-card-fg);
+  --color-popover: var(--t-popover);
+  --color-popover-foreground: var(--t-popover-fg);
+  --color-accent: var(--t-accent);
+  --color-accent-foreground: var(--t-accent-fg);
+  --color-success: var(--t-success);
+  --color-success-muted: var(--t-success-muted);
+  --color-error: var(--t-error);
+  --color-error-muted: var(--t-error-muted);
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
 }
 
+@layer base {
+  /* 浅色（默认） */
+  :root,
+  [data-theme="light"] {
+    --t-bg: hsl(60 9% 98%);
+    --t-fg: hsl(222 47% 11%);
+    --t-muted: hsl(60 5% 96%);
+    --t-muted-fg: hsl(215 16% 47%);
+    --t-border: hsl(214 32% 91%);
+    --t-input: hsl(214 32% 91%);
+    --t-ring: hsl(158 64% 52%);
+    --t-primary: hsl(158 64% 39%);
+    --t-primary-fg: hsl(0 0% 98%);
+    --t-destructive: hsl(0 72% 51%);
+    --t-destructive-fg: hsl(0 0% 98%);
+    --t-card: hsl(0 0% 99%);
+    --t-card-fg: hsl(222 47% 11%);
+    --t-popover: hsl(0 0% 99%);
+    --t-popover-fg: hsl(222 47% 11%);
+    --t-accent: hsl(60 5% 93%);
+    --t-accent-fg: hsl(222 47% 11%);
+    --t-success: hsl(142 71% 45%);
+    --t-success-muted: hsl(142 40% 92%);
+    --t-error: hsl(0 72% 51%);
+    --t-error-muted: hsl(0 45% 96%);
+  }
+
+  /* 深色 */
+  [data-theme="dark"] {
+    --t-bg: hsl(222 47% 7%);
+    --t-fg: hsl(60 9% 96%);
+    --t-muted: hsl(222 30% 12%);
+    --t-muted-fg: hsl(215 16% 55%);
+    --t-border: hsl(222 25% 18%);
+    --t-input: hsl(222 25% 18%);
+    --t-ring: hsl(158 64% 45%);
+    --t-primary: hsl(158 64% 45%);
+    --t-primary-fg: hsl(0 0% 98%);
+    --t-destructive: hsl(0 72% 55%);
+    --t-destructive-fg: hsl(0 0% 98%);
+    --t-card: hsl(222 35% 10%);
+    --t-card-fg: hsl(60 9% 96%);
+    --t-popover: hsl(222 35% 10%);
+    --t-popover-fg: hsl(60 9% 96%);
+    --t-accent: hsl(222 25% 15%);
+    --t-accent-fg: hsl(60 9% 96%);
+    --t-success: hsl(142 71% 45%);
+    --t-success-muted: hsl(142 40% 18%);
+    --t-error: hsl(0 72% 55%);
+    --t-error-muted: hsl(0 45% 18%);
+  }
+}
+
 * {
   border-color: var(--color-border);
+}
+
+/* JsonViewer 树形模式：缩进与排版优化 */
+.json-viewer-tree {
+  --jv-indent: 1.5rem;
+  --jv-line-height: 1.5;
+}
+.json-viewer-tree [role="group"] {
+  list-style: none;
+  margin: 0;
+  padding-left: var(--jv-indent);
+  border-left: 1px solid var(--color-border);
+  margin-left: 0.5rem;
+}
+.json-viewer-tree [role="treeitem"] {
+  line-height: var(--jv-line-height);
+  padding: 0.2rem 0;
+}
+.json-viewer-tree [role="treeitem"] > span:first-of-type {
+  margin-right: 0.4rem;
+  opacity: 0.85;
 }
 
 body {

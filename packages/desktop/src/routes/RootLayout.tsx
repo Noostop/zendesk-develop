@@ -10,7 +10,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAccount } from "@/contexts/AccountContext";
-import { TicketPlus, Users, History } from "lucide-react";
+import { useTheme } from "@/contexts/ThemeContext";
+import { TicketPlus, Users, History, Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -23,6 +24,7 @@ const accountsNavItem = { path: "/accounts", label: "账号管理", icon: Users 
 export function RootLayout() {
   const location = useLocation();
   const { accounts, selectedAccountId, setSelectedAccountId } = useAccount();
+  const { theme, setTheme } = useTheme();
 
   return (
     <div className="flex h-screen flex-col">
@@ -51,6 +53,39 @@ export function RootLayout() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <div
+            className="flex rounded-md border p-0.5"
+            role="group"
+            aria-label="主题切换"
+          >
+            <button
+              type="button"
+              onClick={() => setTheme("light")}
+              title="浅色"
+              className={cn(
+                "rounded p-1.5 transition-colors",
+                theme === "light"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Sun className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme("dark")}
+              title="深色"
+              className={cn(
+                "rounded p-1.5 transition-colors",
+                theme === "dark"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Moon className="h-4 w-4" />
+            </button>
+          </div>
+          <Separator orientation="vertical" className="h-6" />
           {accounts.length > 0 ? (
             <Select
               value={selectedAccountId}

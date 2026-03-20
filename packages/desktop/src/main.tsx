@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createHashRouter, RouterProvider } from "react-router-dom";
 import { AccountProvider } from "@/contexts/AccountContext";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 import { RootLayout } from "@/routes/RootLayout";
 import { TicketDebugger } from "@/routes/TicketDebugger";
 import { Accounts } from "@/routes/Accounts";
@@ -22,8 +23,10 @@ const router = createHashRouter([
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AccountProvider>
-      <RouterProvider router={router} />
-    </AccountProvider>
+    <ThemeProvider>
+      <AccountProvider>
+        <RouterProvider router={router} />
+      </AccountProvider>
+    </ThemeProvider>
   </StrictMode>,
 );

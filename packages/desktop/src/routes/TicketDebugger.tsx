@@ -3,6 +3,7 @@ import { FieldSelectorPanel } from "@/components/ticket-debugger/FieldSelectorPa
 import { PreviewForm } from "@/components/ticket-debugger/PreviewForm";
 import { DebugPanel } from "@/components/ticket-debugger/DebugPanel";
 import { SaveConfigDialog } from "@/components/ticket-debugger/SaveConfigDialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAccount } from "@/contexts/AccountContext";
@@ -10,6 +11,7 @@ import {
   listFormConfigs,
   createFormConfig,
   updateFormConfig,
+  deleteFormConfig,
   type FormConfig,
 } from "@/lib/form-configs";
 import {
@@ -18,6 +20,7 @@ import {
 } from "@/lib/form-to-payload";
 import type { RemoteTicketField } from "@/types";
 import type { FormValues } from "@/lib/form-to-payload";
+import { cn } from "@/lib/utils";
 import { Send, Trash2, Loader2, Save, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -25,9 +28,7 @@ const REQUIRED_BASIC_KEYS: string[] = ["subject", "comment.body"];
 
 export function TicketDebugger() {
   const { selectedAccountId } = useAccount();
-  const [selectedKeys, setSelectedKeys] = useState<string[]>(() => [
-    ...REQUIRED_BASIC_KEYS,
-  ]);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>(() => []);
   const [formValues, setFormValues] = useState<FormValues>({});
   const [remoteFields, setRemoteFields] = useState<RemoteTicketField[]>([]);
   const [configs, setConfigs] = useState<FormConfig[]>(() => listFormConfigs());
@@ -42,6 +43,10 @@ export function TicketDebugger() {
     duration?: number;
   } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isFormDragging, setIsFormDragging] = useState(false);
+  const [deleteConfigConfirmOpen, setDeleteConfigConfirmOpen] = useState(false);
+  const [addNewConfirmOpen, setAddNewConfirmOpen] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (!selectedAccountId) {
@@ -70,39 +75,62 @@ export function TicketDebugger() {
     setSelectedKeys([...new Set([...REQUIRED_BASIC_KEYS, ...keys])]);
   }, []);
 
+  const getFormValuesToSave = useCallback(() => {
+    const values: FormValues = {};
+    for (const key of selectedKeys) {
+      if (key in formValues) values[key] = formValues[key];
+    }
+    return values;
+  }, [selectedKeys, formValues]);
+
   const handleSaveClick = useCallback(() => {
     if (editingConfig) {
-      const keys = [...new Set([...REQUIRED_BASIC_KEYS, ...selectedKeys])];
-      updateFormConfig(editingConfig.id, { selectedKeys: keys });
-      setEditingConfig({ ...editingConfig, selectedKeys: keys });
+      const valuesToSave = getFormValuesToSave();
+      updateFormConfig(editingConfig.id, {
+        selectedKeys,
+        formValues: valuesToSave,
+      });
+      setEditingConfig({
+        ...editingConfig,
+        selectedKeys,
+        formValues: valuesToSave,
+      });
       refreshConfigs();
       toast.success("已更新");
       return;
     }
     setSaveDialogOpen(true);
-  }, [selectedKeys, editingConfig, refreshConfigs]);
+  }, [selectedKeys, editingConfig, refreshConfigs, getFormValuesToSave]);
 
   const handleSaveConfirm = useCallback(
     (name: string) => {
-      const keys = [...new Set([...REQUIRED_BASIC_KEYS, ...selectedKeys])];
-      createFormConfig(name, keys);
+      const valuesToSave = getFormValuesToSave();
+      createFormConfig(name, selectedKeys, valuesToSave);
       setSaveDialogOpen(false);
       refreshConfigs();
       toast.success("已保存");
     },
-    [selectedKeys, refreshConfigs],
+    [selectedKeys, refreshConfigs, getFormValuesToSave],
   );
 
   const handleApplyConfig = useCallback((config: FormConfig) => {
     setEditingConfig(config);
     setSelectedKeys(config.selectedKeys);
+    setFormValues((prev) => {
+      const saved = config.formValues ?? {};
+      const next: FormValues = {};
+      for (const key of config.selectedKeys) {
+        next[key] = key in saved ? saved[key] : key in prev ? prev[key] : "";
+      }
+      return next;
+    });
+    setDeleteConfigConfirmOpen(false);
   }, []);
 
   const isConfigSelected = useCallback(
     (config: FormConfig) => {
       if (config.selectedKeys.length !== selectedKeys.length) return false;
-      const set = new Set(selectedKeys);
-      return config.selectedKeys.every((k) => set.has(k));
+      return config.selectedKeys.every((k, i) => k === selectedKeys[i]);
     },
     [selectedKeys],
   );
@@ -110,29 +138,62 @@ export function TicketDebugger() {
   const currentFormName =
     configs.find((c) => isConfigSelected(c))?.name ??
     editingConfig?.name ??
-    "自定义";
+    "无表单";
 
-  const hasUnsavedChanges = editingConfig
-    ? (() => {
-        if (selectedKeys.length !== editingConfig.selectedKeys.length)
-          return true;
-        const set = new Set(editingConfig.selectedKeys);
-        return !selectedKeys.every((k) => set.has(k));
-      })()
-    : !configs.some((c) => isConfigSelected(c));
+  const hasUnsavedChanges =
+    selectedKeys.length > 0 &&
+    (editingConfig
+      ? (() => {
+          if (selectedKeys.length !== editingConfig.selectedKeys.length)
+            return true;
+          if (
+            !selectedKeys.every((k, i) => k === editingConfig!.selectedKeys[i])
+          )
+            return true;
+          const saved = editingConfig.formValues ?? {};
+          return selectedKeys.some(
+            (k) => JSON.stringify(formValues[k]) !== JSON.stringify(saved[k]),
+          );
+        })()
+      : !configs.some((c) => isConfigSelected(c)));
 
-  const handleAddNewForm = useCallback(() => {
-    if (hasUnsavedChanges) {
-      const msg = `当前表单「${currentFormName}」有未保存的修改。\n\n放弃并新建将丢失这些修改，是否继续？\n\n（选择「取消」可先保存当前配置）`;
-      if (!confirm(msg)) return;
-    }
+  const performDeleteConfig = useCallback(() => {
+    if (!editingConfig) return;
+    deleteFormConfig(editingConfig.id);
+    setEditingConfig(null);
+    setSelectedKeys([]);
+    setDeleteConfigConfirmOpen(false);
+    refreshConfigs();
+    toast.success("已删除");
+  }, [editingConfig, refreshConfigs]);
+
+  const handleDeleteConfigClick = useCallback(() => {
+    setDeleteConfigConfirmOpen(true);
+  }, []);
+
+  const performAddNewForm = useCallback(() => {
     setEditingConfig(null);
     setSelectedKeys([...REQUIRED_BASIC_KEYS]);
-  }, [hasUnsavedChanges, currentFormName]);
+    setDeleteConfigConfirmOpen(false);
+    setAddNewConfirmOpen(false);
+    toast.success("已新建表单，已包含主题和描述等基础字段");
+  }, []);
+
+  const handleAddNewForm = useCallback(() => {
+    if (hasUnsavedChanges && selectedKeys.length > 0) {
+      setAddNewConfirmOpen(true);
+      return;
+    }
+    performAddNewForm();
+  }, [hasUnsavedChanges, selectedKeys.length, performAddNewForm]);
 
   const handleRemoveField = useCallback((key: string) => {
     if (REQUIRED_BASIC_KEYS.includes(key)) return;
     setSelectedKeys((prev) => prev.filter((k) => k !== key));
+  }, []);
+
+  const handleReorderKeys = useCallback((keys: string[]) => {
+    setSelectedKeys(keys);
   }, []);
 
   useEffect(() => {
@@ -199,9 +260,14 @@ export function TicketDebugger() {
     }
   }, [selectedAccountId, selectedKeys, formValues, remoteFields]);
 
-  const handleClear = useCallback(() => {
+  const performClear = useCallback(() => {
     setFormValues({});
     setResponse(null);
+    setClearConfirmOpen(false);
+  }, []);
+
+  const handleClearClick = useCallback(() => {
+    setClearConfirmOpen(true);
   }, []);
 
   const canSubmit =
@@ -240,46 +306,76 @@ export function TicketDebugger() {
                   >
                     {editingConfig ? (
                       <>
-                        <Save className="mr-1.5 h-4 w-4" />
+                        <Save className="h-4 w-4" />
                         更新
                       </>
                     ) : (
                       <>
-                        <Plus className="mr-1.5 h-4 w-4" />
-                        新增
+                        <Plus className="h-4 w-4" />
+                        保存表单
                       </>
                     )}
                   </Button>
                 )}
-                {Object.values(formValues).some((v) => v != null && String(v).trim() !== "") && (
-                  <Button variant="outline" onClick={handleClear} size="sm">
-                    <Trash2 className="mr-1.5 h-4 w-4" />
+                {Object.values(formValues).some(
+                  (v) => v != null && String(v).trim() !== "",
+                ) && (
+                  <Button
+                    variant="outline"
+                    onClick={handleClearClick}
+                    size="sm"
+                  >
+                    <Trash2 className="h-4 w-4" />
                     清空
                   </Button>
                 )}
-                <Button onClick={handleSubmit} disabled={!canSubmit} size="sm">
-                  {loading ? (
-                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="mr-1.5 h-4 w-4" />
-                  )}
-                  发送
-                </Button>
+                {selectedKeys.length > 0 && (
+                  <Button onClick={handleSubmit} disabled={!canSubmit} size="sm">
+                    {loading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                    发送
+                  </Button>
+                )}
               </div>
             </CardHeader>
             <CardContent className="flex-1 px-6 pb-6 flex flex-col min-h-0">
-              <div className="flex-1 overflow-y-auto min-h-0">
+              <div
+                className={cn(
+                  "flex-1 overflow-y-auto min-h-0",
+                  isFormDragging && "overflow-x-hidden",
+                )}
+              >
                 <PreviewForm
                   selectedKeys={selectedKeys}
                   values={formValues}
                   onChange={handleFormChange}
                   onRemoveField={handleRemoveField}
+                  onReorder={handleReorderKeys}
+                  onDragStateChange={setIsFormDragging}
                   remoteFields={remoteFields}
                   selectedAccountId={selectedAccountId}
                 />
               </div>
-              <div className="mt-4 pt-3 border-t text-xs text-muted-foreground shrink-0">
-                当前表单：{currentFormName}
+              <div className="mt-4 pt-3 border-t flex items-center justify-between gap-2 shrink-0">
+                <span className="text-xs text-muted-foreground">
+                  当前表单：{currentFormName}
+                </span>
+                {editingConfig && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    className="h-7 gap-1.5 text-xs"
+                    onClick={handleDeleteConfigClick}
+                    title={`删除「${editingConfig.name}」`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    删除表单
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -289,11 +385,39 @@ export function TicketDebugger() {
             onConfirm={handleSaveConfirm}
             onCancel={() => setSaveDialogOpen(false)}
           />
+          <ConfirmDialog
+            open={addNewConfirmOpen}
+            title="放弃未保存的修改？"
+            description={`当前表单「${currentFormName}」有未保存的修改。\n\n放弃并新建将丢失这些修改，是否继续？\n\n（选择「取消」可先保存当前配置）`}
+            confirmText="放弃并新建"
+            onConfirm={performAddNewForm}
+            onCancel={() => setAddNewConfirmOpen(false)}
+          />
+          <ConfirmDialog
+            open={clearConfirmOpen}
+            title="清空表单？"
+            description="确定清空所有已填写的测试数据？此操作不可恢复。"
+            confirmText="确定清空"
+            cancelText="取消"
+            onConfirm={performClear}
+            onCancel={() => setClearConfirmOpen(false)}
+          />
+          <ConfirmDialog
+            open={deleteConfigConfirmOpen}
+            title="删除表单配置？"
+            description={`确定删除表单「${editingConfig?.name ?? ""}」？\n\n删除后无法恢复，是否继续？`}
+            confirmText="确定删除"
+            cancelText="取消"
+            variant="destructive"
+            onConfirm={performDeleteConfig}
+            onCancel={() => setDeleteConfigConfirmOpen(false)}
+          />
           <div className="w-[400px] shrink-0 overflow-hidden">
             <DebugPanel
               formValues={formValues}
               response={response}
               remoteFields={remoteFields}
+              iconOnly
             />
           </div>
         </div>

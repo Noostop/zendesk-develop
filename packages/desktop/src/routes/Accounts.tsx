@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAccount } from "@/contexts/AccountContext";
 import { cn } from "@/lib/utils";
 import {
@@ -27,6 +28,7 @@ export function Accounts() {
   const [statusMap, setStatusMap] = useState<Record<string, AccountStatus>>({});
   const [verifying, setVerifying] = useState(false);
   const [showToken, setShowToken] = useState(false);
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
 
   const verifyAccounts = useCallback(async () => {
     if (accounts.length === 0) return;
@@ -151,10 +153,14 @@ export function Accounts() {
     setForm({ name: "", subdomain: "", username: "", token: "" });
   };
 
-  const handleRemove = async () => {
+  const handleRemoveClick = () => {
     if (!editingId) return;
-    if (!confirm(`确定删除账号「${editingAccount?.name ?? ""}」？`)) return;
-    if (!confirm("删除后无法恢复，确定继续？")) return;
+    setRemoveConfirmOpen(true);
+  };
+
+  const performRemove = async () => {
+    if (!editingId) return;
+    setRemoveConfirmOpen(false);
     await window.electron.accounts.remove(editingId);
     await refreshAccounts();
     setEditingId(null);
@@ -293,7 +299,7 @@ export function Accounts() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={handleRemove}
+                      onClick={handleRemoveClick}
                       className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -425,6 +431,16 @@ export function Accounts() {
           )}
         </Card>
       </div>
+      <ConfirmDialog
+        open={removeConfirmOpen}
+        title="确定删除账号？"
+        description={`确定删除账号「${editingAccount?.name ?? ""}」？\n\n删除后无法恢复，确定继续？`}
+        confirmText="确定删除"
+        cancelText="取消"
+        variant="destructive"
+        onConfirm={performRemove}
+        onCancel={() => setRemoveConfirmOpen(false)}
+      />
     </div>
   );
 }
