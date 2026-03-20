@@ -1,4 +1,5 @@
 import { Outlet, Link, useLocation } from "react-router-dom";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -11,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import { useAccount } from "@/contexts/AccountContext";
 import { useTheme } from "@/contexts/ThemeContext";
-import { TicketPlus, Users, History, Sun, Moon } from "lucide-react";
+import { TicketPlus, Users, History, Sun, Moon, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -62,6 +63,8 @@ export function RootLayout() {
               type="button"
               onClick={() => setTheme("light")}
               title="浅色"
+              aria-label="浅色主题"
+              aria-pressed={theme === "light"}
               className={cn(
                 "rounded p-1.5 transition-colors",
                 theme === "light"
@@ -75,6 +78,8 @@ export function RootLayout() {
               type="button"
               onClick={() => setTheme("dark")}
               title="深色"
+              aria-label="深色主题"
+              aria-pressed={theme === "dark"}
               className={cn(
                 "rounded p-1.5 transition-colors",
                 theme === "dark"
@@ -85,6 +90,16 @@ export function RootLayout() {
               <Moon className="h-4 w-4" />
             </button>
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => window.location.reload()}
+            title="刷新"
+            aria-label="刷新"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </Button>
           <Separator orientation="vertical" className="h-6" />
           {accounts.length > 0 ? (
             <Select
@@ -129,7 +144,9 @@ export function RootLayout() {
         </div>
       </header>
       <main className="flex-1 overflow-hidden">
-        <Outlet />
+        <ErrorBoundary>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <Toaster position="top-center" richColors closeButton />
     </div>

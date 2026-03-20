@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 
 export interface ConfirmDialogProps {
@@ -21,6 +22,26 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    cancelRef.current?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onCancel();
+      } else if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        onConfirm();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open, onConfirm, onCancel]);
+
   if (!open) return null;
 
   return (
@@ -54,6 +75,7 @@ export function ConfirmDialog({
           </p>
           <div className="flex justify-end gap-2">
             <Button
+              ref={cancelRef}
               type="button"
               variant="outline"
               size="sm"

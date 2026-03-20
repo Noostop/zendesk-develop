@@ -83,7 +83,7 @@ declare global {
         }>;
       };
       history: {
-        list: (options?: { limit?: number }) => Promise<HistoryRecord[]>;
+        list: (options?: { limit?: number; accountId?: string }) => Promise<HistoryRecord[]>;
         get: (id: string) => Promise<HistoryRecord | null>;
       };
       ticketFields: {

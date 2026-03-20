@@ -257,11 +257,15 @@ export function registerIpcHandlers() {
     }
   });
 
-  // History
-  ipcMain.handle("history:list", async (_, options?: { limit?: number }) => {
+  // History（按 accountId 过滤，仅返回该账号的记录）
+  ipcMain.handle("history:list", async (_, options?: { limit?: number; accountId?: string }) => {
     const history = loadHistory();
     const limit = options?.limit ?? 100;
-    return history.slice(0, limit);
+    const accountId = options?.accountId;
+    const filtered = accountId
+      ? history.filter((r) => r.accountId === accountId)
+      : history;
+    return filtered.slice(0, limit);
   });
 
   ipcMain.handle("history:get", async (_, id: string) => {

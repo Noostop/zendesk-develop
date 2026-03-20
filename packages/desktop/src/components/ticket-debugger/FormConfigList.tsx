@@ -33,11 +33,14 @@ export function FormConfigList({ configs, onRefresh, onApply, onAddNew, isSelect
 
   const handleRenameSubmit = (config: FormConfig) => {
     const trimmed = renameValue.trim();
-    if (trimmed && trimmed !== config.name) {
-      updateFormConfig(config.id, { name: trimmed });
-      onRefresh();
-      toast.success("已重命名");
+    if (!trimmed || trimmed === config.name) {
+      setRenameValue(config.name);
+      setRenamingId(null);
+      return;
     }
+    updateFormConfig(config.id, { name: trimmed });
+    onRefresh();
+    toast.success("已重命名");
     setRenamingId(null);
   };
 

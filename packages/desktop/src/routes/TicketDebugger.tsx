@@ -21,16 +21,19 @@ import {
 import type { RemoteTicketField } from "@/types";
 import type { FormValues } from "@/lib/form-to-payload";
 import { cn } from "@/lib/utils";
-import { Send, Trash2, Loader2, Save, Plus } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Send, Trash2, Loader2, Save, Plus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 const REQUIRED_BASIC_KEYS: string[] = ["subject", "comment.body"];
 
 export function TicketDebugger() {
-  const { selectedAccountId } = useAccount();
+  const { selectedAccountId, accounts } = useAccount();
   const [selectedKeys, setSelectedKeys] = useState<string[]>(() => []);
   const [formValues, setFormValues] = useState<FormValues>({});
   const [remoteFields, setRemoteFields] = useState<RemoteTicketField[]>([]);
+  const [fieldsLoading, setFieldsLoading] = useState(false);
+  const [fieldsFetchError, setFieldsFetchError] = useState(false);
   const [configs, setConfigs] = useState<FormConfig[]>(() => listFormConfigs());
   const [editingConfig, setEditingConfig] = useState<FormConfig | null>(null);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
@@ -51,16 +54,31 @@ export function TicketDebugger() {
   useEffect(() => {
     if (!selectedAccountId) {
       setRemoteFields([]);
+      setFieldsFetchError(false);
       return;
     }
     let cancelled = false;
+    setFieldsLoading(true);
+    setFieldsFetchError(false);
     window.electron.ticketFields
       .fetch(selectedAccountId)
       .then((fields) => {
-        if (!cancelled) setRemoteFields(fields);
+        if (!cancelled) {
+          setRemoteFields(fields);
+          setFieldsFetchError(false);
+        }
       })
       .catch(() => {
-        if (!cancelled) setRemoteFields([]);
+        if (!cancelled) {
+          setRemoteFields([]);
+          setFieldsFetchError(true);
+          toast.error("字段加载失败", {
+            description: "请检查账号配置或网络连接",
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setFieldsLoading(false);
       });
     return () => {
       cancelled = true;
@@ -174,9 +192,10 @@ export function TicketDebugger() {
   const performAddNewForm = useCallback(() => {
     setEditingConfig(null);
     setSelectedKeys([...REQUIRED_BASIC_KEYS]);
+    setFormValues({});
+    setResponse(null);
     setDeleteConfigConfirmOpen(false);
     setAddNewConfirmOpen(false);
-    toast.success("已新建表单，已包含主题和描述等基础字段");
   }, []);
 
   const handleAddNewForm = useCallback(() => {
@@ -276,6 +295,32 @@ export function TicketDebugger() {
     formValues["comment.body"] &&
     !loading;
 
+  if (accounts.length === 0) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-6 p-8">
+        <div className="flex flex-col items-center gap-4 text-center max-w-sm">
+          <div className="rounded-full bg-muted p-4">
+            <UserPlus className="h-12 w-12 text-muted-foreground" />
+          </div>
+          <div className="space-y-1">
+            <p className="text-base font-medium text-foreground">
+              请先添加 Zendesk 账号
+            </p>
+            <p className="text-sm text-muted-foreground">
+              添加账号后即可配置表单、创建测试工单
+            </p>
+          </div>
+          <Button asChild variant="default" size="sm" className="gap-1.5">
+            <Link to="/accounts">
+              <UserPlus className="h-4 w-4" />
+              添加账号
+            </Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col p-4">
       <div className="flex flex-1 gap-4 min-h-0">
@@ -290,6 +335,8 @@ export function TicketDebugger() {
             onApplyConfig={handleApplyConfig}
             onAddNewForm={handleAddNewForm}
             isConfigSelected={isConfigSelected}
+            fieldsLoading={fieldsLoading}
+            fieldsFetchError={fieldsFetchError}
           />
         </div>
         <div className="flex-1 min-w-0 flex gap-4">

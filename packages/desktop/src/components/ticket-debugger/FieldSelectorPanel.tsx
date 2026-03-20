@@ -5,7 +5,7 @@ import { FieldSelector } from "@/components/ticket-debugger/FieldSelector";
 import { FormConfigList } from "@/components/ticket-debugger/FormConfigList";
 import type { FormConfig } from "@/lib/form-configs";
 import type { RemoteTicketField } from "@/types";
-import { List, Settings2 } from "lucide-react";
+import { List, Loader2, Settings2, AlertCircle } from "lucide-react";
 
 interface FieldSelectorPanelProps {
   selectedKeys: string[];
@@ -17,6 +17,8 @@ interface FieldSelectorPanelProps {
   onApplyConfig: (config: FormConfig) => void;
   onAddNewForm: () => void;
   isConfigSelected: (config: FormConfig) => boolean;
+  fieldsLoading?: boolean;
+  fieldsFetchError?: boolean;
 }
 
 export function FieldSelectorPanel({
@@ -28,6 +30,8 @@ export function FieldSelectorPanel({
   onApplyConfig,
   onAddNewForm,
   isConfigSelected,
+  fieldsLoading = false,
+  fieldsFetchError = false,
 }: FieldSelectorPanelProps) {
   const [activeTab, setActiveTab] = useState("list");
 
@@ -65,12 +69,24 @@ export function FieldSelectorPanel({
             />
           </TabsContent>
           <TabsContent value="fields" className="flex-1 min-h-0 overflow-hidden flex flex-col mt-0 data-[state=inactive]:hidden">
-            <FieldSelector
-              selectedKeys={selectedKeys}
-              onSelectionChange={onSelectionChange}
-              remoteFields={remoteFields}
-              embedded
-            />
+            {fieldsLoading ? (
+              <div className="flex flex-1 items-center justify-center py-12 text-muted-foreground">
+                <Loader2 className="h-8 w-8 animate-spin" />
+              </div>
+            ) : fieldsFetchError ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-center text-sm text-muted-foreground">
+                <AlertCircle className="h-8 w-8 text-destructive/80" />
+                <p>字段加载失败</p>
+                <p className="text-xs">请检查账号配置或网络连接</p>
+              </div>
+            ) : (
+              <FieldSelector
+                selectedKeys={selectedKeys}
+                onSelectionChange={onSelectionChange}
+                remoteFields={remoteFields}
+                embedded
+              />
+            )}
           </TabsContent>
         </CardContent>
       </Tabs>
