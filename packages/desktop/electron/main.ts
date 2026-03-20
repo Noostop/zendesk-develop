@@ -1,15 +1,24 @@
 import { app, BrowserWindow } from "electron";
+import fs from "fs";
 import path from "path";
 import { registerIpcHandlers } from "./ipc";
 
 let mainWindow: BrowserWindow | null = null;
 
+/** 开发时任务栏/窗口图标；打包后由 electron-builder 注入应用图标 */
+function getWindowIconPath(): string | undefined {
+  const iconPath = path.join(__dirname, "../build/icon.png");
+  return fs.existsSync(iconPath) ? iconPath : undefined;
+}
+
 function createWindow() {
+  const icon = getWindowIconPath();
   mainWindow = new BrowserWindow({
     width: 1600,
     height: 1000,
     minWidth: 1200,
     minHeight: 800,
+    ...(icon ? { icon } : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,

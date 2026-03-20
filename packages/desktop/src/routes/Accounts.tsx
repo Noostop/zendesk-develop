@@ -5,7 +5,16 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAccount } from "@/contexts/AccountContext";
 import { cn } from "@/lib/utils";
-import { Plus, Trash2, Check, RefreshCw, Users, UserPlus } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Check,
+  RefreshCw,
+  Users,
+  UserPlus,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import { toast } from "sonner";
 
 type AccountStatus = "pending" | "ok" | "error";
@@ -17,6 +26,7 @@ export function Accounts() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [statusMap, setStatusMap] = useState<Record<string, AccountStatus>>({});
   const [verifying, setVerifying] = useState(false);
+  const [showToken, setShowToken] = useState(false);
 
   const verifyAccounts = useCallback(async () => {
     if (accounts.length === 0) return;
@@ -68,6 +78,7 @@ export function Accounts() {
   const handleAddClick = () => {
     setEditingId(null);
     setShowForm(true);
+    setShowToken(false);
     setForm({ name: "", subdomain: "", username: "", token: "" });
   };
 
@@ -81,6 +92,7 @@ export function Accounts() {
     setSelectedAccountId(acc.id);
     setEditingId(acc.id);
     setShowForm(false);
+    setShowToken(false);
     setForm({
       name: acc.name,
       subdomain: acc.subdomain,
@@ -109,6 +121,7 @@ export function Accounts() {
       if (form.token.trim()) updates.token = form.token.trim();
       await window.electron.accounts.update(editingId, updates);
       await refreshAccounts();
+      setShowToken(false);
       setForm({ name: "", subdomain: "", username: "", token: "" });
       setEditingId(null);
       toast.success("已更新");
@@ -124,6 +137,7 @@ export function Accounts() {
         token: form.token.trim(),
       });
       await refreshAccounts();
+      setShowToken(false);
       setForm({ name: "", subdomain: "", username: "", token: "" });
       setShowForm(false);
       toast.success("已添加");
@@ -133,6 +147,7 @@ export function Accounts() {
   const handleCancel = () => {
     setShowForm(false);
     setEditingId(null);
+    setShowToken(false);
     setForm({ name: "", subdomain: "", username: "", token: "" });
   };
 
@@ -143,6 +158,7 @@ export function Accounts() {
     await window.electron.accounts.remove(editingId);
     await refreshAccounts();
     setEditingId(null);
+    setShowToken(false);
     setForm({ name: "", subdomain: "", username: "", token: "" });
     toast.success("已删除");
   };
@@ -331,15 +347,32 @@ export function Accounts() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="token">API Token</Label>
-                    <Input
-                      id="token"
-                      type="password"
-                      placeholder={editingId ? "留空则不修改" : "API Token"}
-                      value={form.token}
-                      onChange={(e) =>
-                        setForm({ ...form, token: e.target.value })
-                      }
-                    />
+                    <div className="relative">
+                      <Input
+                        id="token"
+                        type={showToken ? "text" : "password"}
+                        placeholder={editingId ? "留空则不修改" : "API Token"}
+                        value={form.token}
+                        onChange={(e) =>
+                          setForm({ ...form, token: e.target.value })
+                        }
+                        className="pr-9"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                        onClick={() => setShowToken((v) => !v)}
+                        title={showToken ? "隐藏" : "显示"}
+                      >
+                        {showToken ? (
+                          <EyeOff className="h-4 w-4 text-muted-foreground" />
+                        ) : (
+                          <Eye className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </Button>
+                    </div>
                   </div>
                 </form>
               </CardContent>

@@ -44,8 +44,16 @@ cd packages/desktop && pnpm dev
 ### 构建
 
 ```bash
+# 当前系统默认（在 mac 上会打 mac 包，在 win 上会打 win 包）
 pnpm build
-# 输出在 packages/desktop/release/
+
+# 仅在 macOS 上：打 dmg + zip（arm64 / x64 各一套）
+pnpm build:mac
+
+# 交叉编译 Windows（可在 macOS 上执行）
+pnpm build:win
+
+# 输出均在 packages/desktop/release/
 ```
 
 ## 功能
