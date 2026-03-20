@@ -1,6 +1,8 @@
 {
-  "name": "desktop",
+  "name": "zendesk-develop",
   "version": "0.1.0",
+  "description": "Zendesk API 工单创建调试工具，用于本地调试工单创建接口、验证字段配置与 Payload 结构",
+  "author": "延顺",
   "private": true,
   "main": "dist-electron/main.js",
   "build": {
@@ -54,9 +56,9 @@
   "scripts": {
     "icon": "node scripts/generate-icon.mjs",
     "dev": "vite",
-    "build": "vite build && electron-builder",
-    "build:mac": "vite build && electron-builder --mac",
-    "build:win": "vite build && electron-builder --win",
+    "build": "pnpm icon && vite build && electron-builder",
+    "build:mac": "pnpm icon && vite build && electron-builder --mac",
+    "build:win": "pnpm icon && vite build && electron-builder --win",
     "start": "electron .",
     "preview": "vite preview"
   },
