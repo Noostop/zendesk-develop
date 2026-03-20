@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Toaster } from "sonner";
@@ -26,6 +27,15 @@ export function RootLayout() {
   const location = useLocation();
   const { accounts, selectedAccountId, setSelectedAccountId } = useAccount();
   const { theme, setTheme } = useTheme();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    requestAnimationFrame(() => {
+      window.location.reload();
+    });
+  };
 
   return (
     <div className="flex h-screen flex-col">
@@ -94,11 +104,14 @@ export function RootLayout() {
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            onClick={() => window.location.reload()}
+            onClick={handleRefresh}
+            disabled={isRefreshing}
             title="刷新"
             aria-label="刷新"
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw
+              className={cn("h-4 w-4", isRefreshing && "animate-spin")}
+            />
           </Button>
           <Separator orientation="vertical" className="h-6" />
           {accounts.length > 0 ? (
